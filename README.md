@@ -13,3 +13,7 @@
 - 3D model: `public/models/` içine .glb koy, `models` listesine ekle (OBJ → GLB: `npx obj2gltf -i x.obj -b`).
 - Kitap: `public/books/` içine PDF koy, `books` listesine ekle.
 - Video: `src/data.js` → `videos` listesine link ekle.
+
+## Oyunlar ve VR müze
+- **Oyunlar** sekmesi: 9 oyun (Bench Reach, Ear Lift, Hand Pull, Imilugtaq, Nuqluqtuk, Ijuttaut, Stick Jump, Twist Around Stick, Tunummijuk). Kurallar kitaplardan ve çizgi romanlardan alındı. Metinler `src/games/meta.js`, oyun kodları `src/games/*.js`.
+- **VR Müze**: yürünebilir 3D salon. VR düğmesi Cardboard tipi gözlük için ikili ekran + jiroskop modu açar. Bir noktaya 1,5 sn bakınca ışınlanır / oyuna girer. Çıkış: geri tuşu.

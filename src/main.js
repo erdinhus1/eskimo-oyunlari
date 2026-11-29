@@ -2,6 +2,10 @@ import '@google/model-viewer';
 import * as pdfjs from 'pdfjs-dist/build/pdf.min.mjs';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { comics, models, books, videos, i18n } from './data.js';
+import { pushLayer, closeTop } from './engine/nav.js';
+import { GAMES } from './games/meta.js';
+import { playGame } from './games/runner.js';
+import { openMuseum } from './museum.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -17,7 +21,7 @@ const L = (o) => (o && (o[lang] || o.tr)) || '';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const tabs = [
-  ['home', '🏠', 'home'], ['comics', '📖', 'comics'], ['models', '🧊', 'models'], ['books', '📚', 'books'],
+  ['home', '🏠', 'home'], ['games', '🎮', 'games'], ['comics', '📖', 'comics'], ['models', '🧊', 'models'], ['books', '📚', 'books'],
 ];
 
 function renderChrome() {
@@ -32,6 +36,7 @@ function renderView() {
   renderChrome();
   view.scrollTop = 0;
   if (tab === 'home') return home();
+  if (tab === 'games') return gamesView();
   if (tab === 'comics') return comicsView();
   if (tab === 'models') return modelsView();
   if (tab === 'books') return booksView();
@@ -40,6 +45,7 @@ function renderView() {
 function home() {
   view.innerHTML = `
     <section class="hero"><h2>${T('heroTitle')}</h2><p>${T('heroText')}</p></section>
+    ${museumBtn()}
     <div class="stats">
       <div class="stat"><b>137</b><span>${T('stGames')}</span></div>
       <div class="stat"><b>${comics.length}</b><span>${T('stComics')}</span></div>
@@ -50,6 +56,16 @@ function home() {
     <section class="panel"><h3>${T('resultT')}</h3><p>${T('result')}</p></section>
     ${videos.length ? `<section class="panel"><h3>${T('videosT')}</h3>${videos.map((v) => `<a class="link" href="${esc(v.url)}" target="_blank" rel="noopener">▶ ${esc(L(v.title))}</a><br>`).join('')}</section>` : ''}
     <section class="panel"><a class="link" href="https://inuit.tr" target="_blank" rel="noopener">🌐 ${T('site')}</a></section>`;
+}
+
+function museumBtn() {
+  return `<button class="museum-btn" data-museum="1">🏛 ${T('museumT')}<small>${T('museumD')}</small></button>`;
+}
+
+function gamesView() {
+  view.innerHTML = `${museumBtn()}<div class="books">${GAMES.map((g) => `
+    <button class="gcard" data-game="${g.id}"><div class="gi">${g.icon}</div>
+      <div><b>${esc(g.title)}</b><small>${esc((g.how[lang] || g.how.tr))}</small></div></button>`).join('')}</div>`;
 }
 
 function comicsView() {
@@ -77,8 +93,7 @@ function booksView() {
 }
 
 // ---------- Overlay'ler ----------
-function openOverlay(html) { if (overlay.hidden) history.pushState({ ov: 1 }, ''); overlay.innerHTML = html; overlay.hidden = false; }
-function closeOverlay() { if (overlay.hidden) return false; overlay.hidden = true; overlay.innerHTML = ''; return true; }
+function openOverlay(html) { if (overlay.hidden) pushLayer(() => { overlay.hidden = true; overlay.innerHTML = ''; }); overlay.innerHTML = html; overlay.hidden = false; }
 
 function openComic(i) {
   const c = comics[i]; let zoom = 1;
@@ -90,7 +105,7 @@ function openComic(i) {
   let sx = 0;
   overlay.onclick = (e) => {
     const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
-    if (a === 'close') history.back();
+    if (a === 'close') closeTop();
     if (a === 'zp') { zoom = Math.min(4, zoom + .5); apply(); }
     if (a === 'zm') { zoom = Math.max(1, zoom - .5); apply(); }
     if (a === 'prev' && i > 0) { openComic(i - 1); }
@@ -135,8 +150,8 @@ async function openBook(i) {
     } finally { busy = false; if (pend) { pend = 0; draw(); } }
   }
   overlay.onclick = (e) => {
-    const a = e.target.closest('[data-act]')?.dataset.act; if (!a || !doc) { if (a === 'close') history.back(); return; }
-    if (a === 'close') history.back();
+    const a = e.target.closest('[data-act]')?.dataset.act; if (!a || !doc) { if (a === 'close') closeTop(); return; }
+    if (a === 'close') closeTop();
     if (a === 'prev' && n > 1) { n--; draw(); }
     if (a === 'next' && n < doc.numPages) { n++; draw(); }
     if (a === 'zp') { scale = Math.min(4, scale + .5); draw(); }
@@ -154,7 +169,8 @@ document.addEventListener('click', (e) => {
   else if (t.dataset.comic) openComic(+t.dataset.comic);
   else if (t.dataset.model) { modelId = t.dataset.model; modelsView(); }
   else if (t.dataset.book) openBook(+t.dataset.book);
+  else if (t.dataset.game) playGame(t.dataset.game, { lang });
+  else if (t.dataset.museum) openMuseum({ lang });
 });
-window.addEventListener('popstate', () => { if (!overlay.hidden) { overlay.hidden = true; overlay.innerHTML = ''; } });
 
 renderView();

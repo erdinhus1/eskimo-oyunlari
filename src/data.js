@@ -32,7 +32,7 @@ export const videos = [
 export const i18n = {
   tr: {
     appTitle: 'Eskimo Oyunları',
-    home: 'Ana Sayfa', comics: 'Çizgi Roman', models: '3D Model', books: 'Kitaplar',
+    home: 'Ana Sayfa', games: 'Oyunlar', museumT: 'VR Müze', museumD: 'Yürünebilir 3D müze • Cardboard VR modu • oyunlara kapılar', comics: 'Çizgi Roman', models: '3D Model', books: 'Kitaplar',
     heroTitle: 'İnuit Oyun Kültürü',
     heroText: 'İnuit/Eskimo oyun kültürünün sınıflandırılması, 3D modelleme, dijital animasyon ve çizgi romanın oluşturulması.',
     stGames: 'İnuit Oyunu', stComics: 'Çizgi Roman', stModels: '3D Model', stBooks: 'Kitap',
@@ -46,7 +46,7 @@ export const i18n = {
   },
   en: {
     appTitle: 'Eskimo Games',
-    home: 'Home', comics: 'Comics', models: '3D Models', books: 'Books',
+    home: 'Home', games: 'Games', museumT: 'VR Museum', museumD: 'Walkable 3D museum • Cardboard VR mode • portals to the games', comics: 'Comics', models: '3D Models', books: 'Books',
     heroTitle: 'Inuit Game Culture',
     heroText: 'Classification of Inuit/Eskimo game culture, 3D modelling, digital animation and comics.',
     stGames: 'Inuit games', stComics: 'Comics', stModels: '3D models', stBooks: 'Books',
