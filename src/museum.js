@@ -5,6 +5,7 @@ import { pushLayer, closeTop } from './engine/nav.js';
 import { GAMES } from './games/meta.js';
 import { playGame } from './games/runner.js';
 import { comics as COMICS, models as MODELS } from './data.js';
+import { buildSky, buildSnow, buildIgloo, buildInuksuk, startAmbient, stopAmbient, footstep, chime } from './scenery.js';
 
 const MODEL_STYLE = {
   'bench-reach': { color: 0x7a4a24, size: 0.7 }, 'ear-lift': { color: 0x3d4650, size: 0.9, metal: 0.6, rough: 0.4 },
@@ -31,7 +32,7 @@ export async function openMuseum({ lang = 'tr', onClose } = {}) {
   const { scene, camera, rig } = stage;
 
   const hardClose = () => {
-    if (closed) return; closed = true; gyro.stop(); lockLandscape(false);
+    if (closed) return; closed = true; stopAmbient(); gyro.stop(); lockLandscape(false);
     stage.dispose(); wrap.remove(); onClose && onClose();
   };
   pushLayer(hardClose);
@@ -47,8 +48,18 @@ export async function openMuseum({ lang = 'tr', onClose } = {}) {
   const mk = (w, h, d, x, y, z, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat(c)); m.position.set(x, y, z); scene.add(m); return m; };
   mk(HX * 2, HY, 0.3, 0, HY / 2, -HZ - 0.15, 0xeaf4fa); mk(HX * 2, HY, 0.3, 0, HY / 2, HZ + 0.15, 0xdcebf5);
   mk(0.3, HY, HZ * 2, -HX - 0.15, HY / 2, 0, 0xd4e6f2); mk(0.3, HY, HZ * 2, HX + 0.15, HY / 2, 0, 0xd4e6f2);
-  mk(HX * 2, 0.3, HZ * 2, 0, HY + 0.15, 0, 0x1f3f5c);
-  for (let i = -3; i <= 3; i++) { const s = box(0.5, 0.04, HZ * 2 - 2, 0xffffff, { emissive: 0xcfe9ff, emissiveIntensity: 1.2 }); s.position.set(i * 4, HY - 0.02, 0); scene.add(s); }
+  // tavan: ortası cam (gökyüzü ve kuzey ışıkları görünür)
+  const GX = 9, GZ = 4.8;
+  mk(HX - GX, 0.3, HZ * 2, -(HX + GX) / 2, HY + 0.15, 0, 0x1f3f5c); mk(HX - GX, 0.3, HZ * 2, (HX + GX) / 2, HY + 0.15, 0, 0x1f3f5c);
+  mk(GX * 2, 0.3, HZ - GZ, 0, HY + 0.15, (HZ + GZ) / 2, 0x1f3f5c); mk(GX * 2, 0.3, HZ - GZ, 0, HY + 0.15, -(HZ + GZ) / 2, 0x1f3f5c);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(GX * 2, GZ * 2), new THREE.MeshBasicMaterial({ color: 0x9fd6ff, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+  glass.rotation.x = Math.PI / 2; glass.position.y = HY; scene.add(glass);
+  for (const x of [-12, 12]) { const s = box(0.5, 0.04, HZ * 2 - 2, 0xffffff, { emissive: 0xcfe9ff, emissiveIntensity: 1.2 }); s.position.set(x, HY - 0.02, 0); scene.add(s); }
+  for (const z of [-HZ + 1.2, HZ - 1.2]) { const s = box(GX * 2, 0.04, 0.4, 0xffffff, { emissive: 0xcfe9ff, emissiveIntensity: 1.2 }); s.position.set(0, HY - 0.02, z); scene.add(s); }
+  const sky = buildSky(scene); const snow = buildSnow(scene);
+  buildIgloo(scene, -11.2, 4.6, { face: Math.PI / 2 }); buildIgloo(scene, 11.2, 4.6, { face: Math.PI / 2 });
+  buildInuksuk(scene, -3.6, 5.2, 0.2); buildInuksuk(scene, 3.6, 5.2, -0.2);
+  const hemi = scene.children.find((o) => o.isHemisphereLight);
   const rug = box(HX * 2 - 4, 0.012, 3.2, 0x1d4f7a); rug.position.set(0, 0.008, 0.4); scene.add(rug);
   // zemin şeritleri
   for (const z of [3.6, -5.0]) { const st = box(HX * 2 - 2, 0.012, 0.06, 0x7fd6ff, { emissive: 0x2a7fb5 }); st.position.set(0, 0.01, z); scene.add(st); }
@@ -116,7 +127,9 @@ export async function openMuseum({ lang = 'tr', onClose } = {}) {
   });
 
   // pedestal çarpışma daireleri
-  const solids = XS.map((x) => ({ x, z: pedZ, r: 0.95 }));
+  const solids = [...XS.map((x) => ({ x, z: pedZ, r: 0.95 })), { x: -11.2, z: 4.6, r: 2.0 }, { x: 11.2, z: 4.6, r: 2.0 }, { x: -3.6, z: 5.2, r: 0.7 }, { x: 3.6, z: 5.2, r: 0.7 }];
+  // sergi ışıkları
+  XS.forEach((x) => { const l = new THREE.PointLight(0xfff0d0, 30, 6, 2); l.position.set(x, 3.6, pedZ + 0.5); scene.add(l); });
 
   // ---------- Bakış noktası (VR) ----------
   const reticle = new THREE.Group();
@@ -182,21 +195,25 @@ export async function openMuseum({ lang = 'tr', onClose } = {}) {
     stage.resize();
   }
   const mkBtn = (label, fn) => { const b = document.createElement('button'); b.className = 'hbtn'; b.textContent = label; b.onclick = fn; btns.appendChild(b); return b; };
+  let muted = false;
+  const mb = mkBtn('🔊', () => { muted = !muted; mb.textContent = muted ? '🔇' : '🔊'; muted ? stopAmbient() : startAmbient(); });
   mkBtn(L.vr, () => { audio(); setVR(true); });
   const gb = mkBtn(L.gyro, async () => { gyroBtnOn = !gyroBtnOn; gb.classList.toggle('pri', gyroBtnOn); if (gyroBtnOn) { await gyro.start(); gyro.recenter(); useGyro = true; } else { gyro.stop(); useGyro = false; } });
 
   async function play(gameId) {
     if (vrOn) { closeTop(); await new Promise((r) => window.addEventListener('popstate', r, { once: true })); await new Promise((r) => setTimeout(r, 50)); }
-    stage.paused = true; hudEl.style.visibility = 'hidden';
-    playGame(gameId, { lang, onClose: () => { stage.paused = false; hudEl.style.visibility = ''; stage.clock.getDelta(); } });
+    chime(); stopAmbient(); stage.paused = true; hudEl.style.visibility = 'hidden';
+    playGame(gameId, { lang, onClose: () => { stage.paused = false; hudEl.style.visibility = ''; stage.clock.getDelta(); if (!muted) startAmbient(); } });
   }
 
   // ---------- Döngü ----------
   const fwd = new THREE.Vector3(), rgt = new THREE.Vector3(), tmp = new THREE.Vector3();
   let gaze = null, gazeT = 0, hit = new THREE.Vector3(), tt = 0;
   const GAZE = 1.5;
+  let stepT = 0, tint = 0;
   stage.onFrame((dt) => {
-    tt += dt;
+    tt += dt; sky.update(tt); snow.update(dt, tt);
+    if (hemi) { tint += dt; hemi.color.setHSL(0.52 + 0.1 * Math.sin(tint * 0.15), 0.35, 0.9); }
     for (const s of spinners) { if (s.spin) s.spin.rotation.y += dt * 0.7; if (s.o) { s.o.position.y = s.base + Math.sin(tt * 2 + s.o.id) * 0.06; s.o.rotation.y += dt; } }
     // yönelme
     if (useGyro && gyro.has) { gyro.apply(camera); rig.rotation.set(0, yaw, 0); }
@@ -208,7 +225,9 @@ export async function openMuseum({ lang = 'tr', onClose } = {}) {
     let nx = rig.position.x + tmp.x, nz = rig.position.z + tmp.z;
     nx = Math.max(-HX + 0.6, Math.min(HX - 0.6, nx)); nz = Math.max(-HZ + 0.6, Math.min(HZ - 0.6, nz));
     for (const s of solids) { const dx = nx - s.x, dz = nz - s.z, d = Math.hypot(dx, dz); if (d < s.r) { nx = s.x + dx / d * s.r; nz = s.z + dz / d * s.r; } }
+    const moved = Math.hypot(nx - rig.position.x, nz - rig.position.z);
     rig.position.x = nx; rig.position.z = nz;
+    if (moved > 1e-4) { stepT += moved; if (stepT > 0.85) { stepT = 0; footstep(); } }
     // bakış noktası
     if (vrOn) {
       const o = pick(new THREE.Vector2(0, 0), orbs); const f = pick(new THREE.Vector2(0, 0), [floor]);
@@ -227,6 +246,7 @@ export async function openMuseum({ lang = 'tr', onClose } = {}) {
     }
   });
 
+  audio(); startAmbient();
   await Promise.allSettled(pending);
   return { close: () => closeTop() };
 }
